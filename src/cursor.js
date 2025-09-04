@@ -18,7 +18,6 @@
    along with spice-html5.  If not, see <http://www.gnu.org/licenses/>.
 */
 
-import { create_rgba_png } from './png.js';
 import { Constants } from './enums.js';
 import { DEBUG } from './utils.js';
 import {
@@ -124,11 +123,32 @@ SpiceCursorConn.prototype.process_channel_message = function(msg)
     return false;
 }
 
+const offscreenCanvas = document.createElement("canvas");
+const offscreenCtx = offscreenCanvas.getContext("2d");
+
+function create_bgra_png(width, height, bytes) {
+    offscreenCanvas.width = width;
+    offscreenCanvas.height = height;
+
+    const imgData = offscreenCtx.createImageData(width, height);
+    const u8 = new Uint8Array(bytes);
+
+    for (let i = 0; i < u8.length; i += 4) {
+        imgData.data[i + 0] = u8[i + 2]; // R
+        imgData.data[i + 1] = u8[i + 1]; // G
+        imgData.data[i + 2] = u8[i + 0]; // B
+        imgData.data[i + 3] = u8[i + 3]; // A
+    }
+
+    offscreenCtx.putImageData(imgData, 0, 0);
+    return offscreenCanvas.toDataURL("image/png");
+}
+
 SpiceCursorConn.prototype.set_cursor = function(cursor)
 {
-    var pngstr = create_rgba_png(cursor.header.width, cursor.header.height, cursor.data);
-    var curstr = 'url(data:image/png,' + pngstr + ') ' +
-        cursor.header.hot_spot_x + ' ' + cursor.header.hot_spot_y + ", default";
+var pngstr = create_bgra_png(cursor.header.width, cursor.header.height, cursor.data);
+var curstr = 'url(' + pngstr + ') ' +
+             cursor.header.hot_spot_x + ' ' + cursor.header.hot_spot_y + ", default";
     var screen = document.getElementById(this.parent.screen_id);
     screen.style.cursor = 'auto';
     screen.style.cursor = curstr;
